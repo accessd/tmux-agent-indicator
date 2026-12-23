@@ -64,6 +64,47 @@ icon_for_agent() {
     printf '%s\n' "$default_icon"
 }
 
+# Rovo's launcher can appear under the bundled executable name. Match
+# launch commands only, since ACLI also runs Jira and authentication commands.
+has_rovo_session() {
+    local bin first second
+    while read -r bin first second _; do
+        case "${bin##*/}" in
+            rovo|rovodev|atlassian_cli_rovodev)
+                case "$first" in
+                    ''|run|--restore) return 0 ;;
+                esac
+                ;;
+            acli)
+                if [ "$first" = "rovodev" ] && [ "$second" = "run" ]; then
+                    return 0
+                fi
+                ;;
+        esac
+    done
+    return 1
+}
+
+indicator_for_tty() {
+    local tty="$1" commands proc
+    local -a processes
+    [ -n "$tty" ] && [ -n "$PROCESSES" ] || return 1
+    commands=$(ps -t "$(basename "$tty")" -o command= 2>/dev/null) || return 1
+    IFS=',' read -ra processes <<< "$PROCESSES"
+    for proc in "${processes[@]}"; do
+        proc=$(trim "$proc")
+        [ -z "$proc" ] && continue
+        if [ "$proc" = "rovo" ]; then
+            has_rovo_session <<< "$commands" || continue
+        elif ! grep -qw "$proc" <<< "$commands"; then
+            continue
+        fi
+        icon_for_agent "$proc" "$ICONS"
+        return 0
+    done
+    return 1
+}
+
 is_animation_enabled() {
     case "$ANIMATION_ENABLED" in
         on|true|yes|1) return 0 ;;
@@ -101,7 +142,7 @@ fi
 if ! tmux_option_is_set "@agent-indicator-icons" && [ -z "$ICONS" ]; then
     ICONS="claude=🤖,codex=🧠,opencode=💻,default=🤖"
 fi
-PROCESSES=$(tmux_get_option_or_default "@agent-indicator-processes" "claude,codex,aider,cursor,opencode")
+PROCESSES=$(tmux_get_option_or_default "@agent-indicator-processes" "claude,codex,aider,cursor,opencode,rovo")
 INDICATOR_ENABLED=$(tmux_get_option_or_default "@agent-indicator-indicator-enabled" "on")
 ANIMATION_ENABLED=$(tmux_get_option_or_default "@agent-indicator-animation-enabled" "off")
 
@@ -155,32 +196,16 @@ while IFS=' ' read -r other_pane _ other_active; do
 done < <(tmux list-panes -t "$WINDOW_ID" -F '#{pane_id} #{pane_tty} #{pane_active}')
 
 # Method 3: Process detection fallback in current pane
-if [ -n "$PANE_TTY" ]; then
-    IFS=',' read -ra PROC_ARRAY <<< "$PROCESSES"
-    for proc in "${PROC_ARRAY[@]}"; do
-        proc=$(trim "$proc")
-        [ -z "$proc" ] && continue
-        # Check if process is running on this TTY
-        if ps -t "$(basename "$PANE_TTY")" -o command= 2>/dev/null | grep -qw "$proc"; then
-            icon_for_agent "$proc" "$ICONS"
-            exit 0
-        fi
-    done
+if indicator_for_tty "$PANE_TTY"; then
+    exit 0
 fi
 
 # Method 4: Process detection in other panes of current window
 while IFS=' ' read -r other_pane other_tty other_active; do
     [ "$other_active" = "1" ] && continue
-    [ -n "$other_tty" ] || continue
-    IFS=',' read -ra PROC_ARRAY <<< "$PROCESSES"
-    for proc in "${PROC_ARRAY[@]}"; do
-        proc=$(trim "$proc")
-        [ -z "$proc" ] && continue
-        if ps -t "$(basename "$other_tty")" -o command= 2>/dev/null | grep -qw "$proc"; then
-            icon_for_agent "$proc" "$ICONS"
-            exit 0
-        fi
-    done
+    if indicator_for_tty "$other_tty"; then
+        exit 0
+    fi
 done < <(tmux list-panes -t "$WINDOW_ID" -F '#{pane_id} #{pane_tty} #{pane_active}')
 
 # No agent detected

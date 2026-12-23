@@ -20,6 +20,8 @@ The plugin tracks three states per pane: `running`, `needs-input`, and `done`.
 
 State transitions are driven by hooks. Claude Code and Codex fire hooks on prompt submit, permission request, and stop. OpenCode uses its plugin system. Any other agent can call `agent-state.sh` directly from a wrapper script or hook.
 
+The process fallback shows an icon while a [Rovo CLI](https://community.atlassian.com/forums/discussion/3315222/introducing-rovo-cli-beta) session is open (`rovo`, `rovo --restore`, `rovo run`, or `acli rovodev run`). If you customize `@agent-indicator-processes`, include `rovo` to enable this detection. Set a `rovo` entry in `@agent-indicator-icons` to override the default icon. The fallback detects presence only. State transitions still require hooks.
+
 Each state can change:
 - Pane border color
 - Pane background (supported but disabled by default to avoid visual noise)
@@ -226,7 +228,7 @@ set -g @agent-indicator-done-window-title-fg 'black'
 set -g @agent-indicator-icons 'claude=🤖,codex=🧠,opencode=💻,default=🤖'
 
 # Process fallback detection
-set -g @agent-indicator-processes 'claude,codex,aider,cursor,opencode'
+set -g @agent-indicator-processes 'claude,codex,aider,cursor,opencode,rovo'
 
 # Keep pane colors until pane focus-in after done
 set -g @agent-indicator-reset-on-focus 'on'
