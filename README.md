@@ -42,6 +42,12 @@ States reset when you focus the pane/window, or on the next transition.
 
 tmux 3.1+, bash 4+, Python 3
 
+If stray text such as `/787/d7d7` appears in a pane when colors change, upgrade to
+**tmux 3.7 or later**. Older versions can mistake a partial terminal color reply
+for a complete one and pass the rest to the pane as input. See
+[tmux issue #4749](https://github.com/tmux/tmux/issues/4749) and
+[the parser fix](https://github.com/tmux/tmux/commit/f6c90520827c6baf627cd8dc5c7b5d3200f2098a).
+
 ## Installation
 
 ### One-command installer (recommended)
